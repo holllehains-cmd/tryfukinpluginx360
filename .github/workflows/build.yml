@@ -1,0 +1,38 @@
+name: Build Xbox 360 Stretch
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compile Plugin and Config Menu
+        shell: cmd
+        run: |
+          mkdir build
+          set PATH=%CD%\sdk\bin\win32;%PATH%
+          set INCLUDE=%CD%\sdk\include\xbox
+          set LIB=%CD%\sdk\lib\xbox
+
+          :: 1. Сборка фонового плагина для DashLaunch
+          cl.exe /nologo /O2 /D "_XBOX" /D "NDEBUG" /MT /c src\StretchPlugin.cpp /Fo"build\StretchPlugin.obj"
+          link.exe /nologo /DLL /ENTRY:DllMain /OUT:"build\StretchPlugin.dll" build\StretchPlugin.obj xapilib.lib xboxkrnl.lib
+          imagexex.exe /nologo /config:src\xex.xml /out:"build\StretchPlugin.xex" "build\StretchPlugin.dll"
+
+          :: 2. Сборка приложения-меню для Aurora
+          cl.exe /nologo /O2 /D "_XBOX" /D "NDEBUG" /MT /c src\StretchConfig.cpp /Fo"build\StretchConfig.obj"
+          link.exe /nologo /ENTRY:mainCRTStartup /OUT:"build\StretchConfig.exe" build\StretchConfig.obj xapilib.lib xboxkrnl.lib
+          imagexex.exe /nologo /out:"build\StretchConfig.xex" "build\StretchConfig.exe"
+
+      - name: Upload XEX files
+        uses: actions/upload-artifact@v4
+        with:
+          name: Xbox360-Stretch-Release
+          path: build/*.xex
